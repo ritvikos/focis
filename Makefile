@@ -96,7 +96,8 @@ $(ZLIB_LIB):
 	$(MAKE) -C $(ZLIB_DIR) libz.a
 
 $(CRITERION_TARGET):
-	meson setup $(CRITERION_BUILD) $(CRITERION_DIR) --buildtype=release --libdir=lib
+	rm -rf $(CRITERION_BUILD)
+	meson setup $(CRITERION_BUILD) $(CRITERION_DIR) --buildtype=debugoptimized --libdir=lib -Dc_std=gnu11
 	meson compile -C $(CRITERION_BUILD)
 	DESTDIR=$(CURDIR)/$(CRITERION_DIR)/_stage meson install -C $(CRITERION_BUILD)
 	@mkdir -p $(CRITERION_DIR)/lib $(CRITERION_DIR)/include
