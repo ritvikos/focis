@@ -9,12 +9,12 @@ TIDY_CHECKS = clang-analyzer-*,bugprone-*,cert-*,cppcoreguidelines-owning-memory
 
 INCLUDES = -Iinclude -I$(ZLIB_DIR) -I$(MICROTAR_DIR)/src
 
-DEBUG_CFLAGS     = $(WARNFLAGS) -g -O0 $(INCLUDES)
-SANITIZE_CFLAGS  = $(WARNFLAGS) -g -O1 -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer $(INCLUDES)
-RELEASE_CFLAGS   = $(WARNFLAGS) -O2 -DNDEBUG $(INCLUDES)
+DEBUG_CFLAGS     = $(WARNFLAGS) -g -O0 -pthread $(INCLUDES)
+SANITIZE_CFLAGS  = $(WARNFLAGS) -g -O1 -pthread -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer $(INCLUDES)
+RELEASE_CFLAGS   = $(WARNFLAGS) -O2 -pthread -DNDEBUG $(INCLUDES)
 
 LDFLAGS =
-LDLIBS = $(ZLIB_DIR)/libz.a
+LDLIBS = $(ZLIB_DIR)/libz.a -lcrypto
 
 TARGET    = focis
 BUILD_DIR = build
@@ -37,13 +37,13 @@ ZLIB_VER = 1.3.2
 ZLIB_DIR = third_party/zlib-$(ZLIB_VER)
 ZLIB_LIB = $(ZLIB_DIR)/libz.a
 
-SRCS = src/main.c src/archive.c src/unpack.c src/util.c src/walk.c $(MICROTAR_DIR)/src/microtar.c
+SRCS = src/main.c src/archive.c src/unpack.c src/util.c src/walk.c src/trie.c src/sha256.c src/index.c $(MICROTAR_DIR)/src/microtar.c
 
 DEBUG_OBJS    = $(SRCS:%.c=$(DEBUG_DIR)/%.o)
 SANITIZE_OBJS = $(SRCS:%.c=$(SANITIZE_DIR)/%.o)
 RELEASE_OBJS  = $(SRCS:%.c=$(RELEASE_DIR)/%.o)
 
-LIB_SRCS = src/archive.c src/unpack.c src/util.c src/walk.c $(MICROTAR_DIR)/src/microtar.c
+LIB_SRCS = src/archive.c src/unpack.c src/util.c src/walk.c src/trie.c src/sha256.c src/index.c $(MICROTAR_DIR)/src/microtar.c
 LIB_SANITIZE_OBJS = $(LIB_SRCS:%.c=$(SANITIZE_DIR)/%.o)
 
 TEST_SRCS = $(wildcard tests/unit/*.c)

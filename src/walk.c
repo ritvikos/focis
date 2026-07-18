@@ -45,7 +45,7 @@ static int stackframe_pop(struct stackframe *stack) {
 }
 
 void vfswalk(const char *dir, const struct vfswalk_opts *opts,
-             void (*vfswalk_cb)(const struct vfswalk_entry *entry)) {
+             void (*vfswalk_cb)(const struct vfswalk_entry *entry, void *ctx),void *ctx) {
   int dirfd = open(dir, O_RDONLY | O_DIRECTORY);
   if (dirfd < 0) {
     perror("unable to open <root-dir>");
@@ -111,7 +111,7 @@ void vfswalk(const char *dir, const struct vfswalk_opts *opts,
             .dirfd = cur_dirfd,
             .st = st,
         };
-        vfswalk_cb(&walk_entry);
+        vfswalk_cb(&walk_entry,ctx);
 
         pathbuf_truncate(&stack.cwd, saved);
 

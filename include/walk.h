@@ -40,4 +40,4 @@ struct stackframe {
  * Walk the VFS from the given root path w/ BFS-based approach
  */
 void vfswalk(const char *dir, const struct vfswalk_opts *opts,
-             void (*vfswalk_cb)(const struct vfswalk_entry *entry));
+             void (*vfswalk_cb)(const struct vfswalk_entry *entry, void *ctx),void *ctx);
