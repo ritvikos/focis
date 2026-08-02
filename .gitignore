@@ -1,5 +1,9 @@
+# meson-build and sub-project state
 build/
-compile_commands.json
+third_party/.wraplock
+third_party/microtar/
+
+# local cache
 .cache/
 
 *.d
