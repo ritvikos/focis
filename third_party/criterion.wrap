@@ -1,0 +1,7 @@
+[wrap-git]
+url = https://github.com/Snaipe/Criterion.git
+revision = v2.4.3
+depth = 1
+
+[provide]
+criterion = criterion_dep
