@@ -11,7 +11,7 @@
 #include <sys/stat.h>
 
 struct index_ctx {
-  struct tree_node *root;
+  struct tree *root;
   char resolved_root[PATH_MAX];
   size_t resolved_root_len;
 };
@@ -41,7 +41,7 @@ static void index_walk_cb(const struct vfswalk_entry *entry, void *ctx) {
   const char *base = strrchr(entry->path, '/');
   base = (base != NULL) ? base + 1 : entry->path;
 
-  struct tree_node *node = NULL;
+  enum tree_status st;
 
   if (S_ISREG(entry->st.st_mode)) {
     unsigned char hash[SHA256_LEN];
@@ -53,25 +53,23 @@ static void index_walk_cb(const struct vfswalk_entry *entry, void *ctx) {
            (long long)entry->st.st_size);
     print_hash_hex(hash);
     printf("\n");
-    node = tree_create_file(base, (size_t)entry->st.st_size, hash);
+    st = tree_put_file(ictx->root, relpath, (size_t)entry->st.st_size, hash);
   } else if (S_ISDIR(entry->st.st_mode)) {
     printf("[dir]  %-40s\n", relpath);
-    node = tree_create_dir(base);
+    st = tree_mkdir(ictx->root, relpath);
   } else {
     printf("[skip] non-regular entry: %s\n", relpath);
     return; // skip symlinks/specials for now
   }
 
-  printf("       -> tree_insert(full_path=\"%s\")\n", relpath);
-
-  // NOTE: tree_insert() may free `node` internally if `relpath` already
-  // exists in the tree (e.g. a directory that was auto-created earlier while
-  // inserting one of its children). `node` must not be dereferenced after
-  // this call.
-  tree_insert(ictx->root, node, relpath);
+  // EXISTS is expected for a directory already created as a parent of an
+  // earlier entry.
+  if (st != TREE_OK && st != TREE_EXISTS) {
+    fprintf(stderr, "Failed to index %s (status %d)\n", relpath, (int)st);
+  }
 }
 
-struct tree_node *build_index(const char *root_dir) {
+struct tree *build_index(const char *root_dir) {
   struct index_ctx ctx;
 
   if (realpath(root_dir, ctx.resolved_root) == NULL) {
@@ -88,7 +86,7 @@ struct tree_node *build_index(const char *root_dir) {
     root_name = "root";
   }
 
-  ctx.root = tree_create_dir(root_name);
+  ctx.root = tree_new(root_name);
   if (ctx.root == NULL) {
     return NULL;
   }

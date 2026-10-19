@@ -37,13 +37,13 @@ ZLIB_VER = 1.3.2
 ZLIB_DIR = third_party/zlib-$(ZLIB_VER)
 ZLIB_LIB = $(ZLIB_DIR)/libz.a
 
-SRCS = src/main.c src/archive.c src/unpack.c src/util.c src/walk.c src/tree.c src/hash.c src/index.c $(MICROTAR_DIR)/src/microtar.c
+SRCS = src/main.c src/archive.c src/unpack.c src/util.c src/walk.c src/idx.c src/epoch.c src/tree.c src/hash.c src/index.c $(MICROTAR_DIR)/src/microtar.c
 
 DEBUG_OBJS    = $(SRCS:%.c=$(DEBUG_DIR)/%.o)
 SANITIZE_OBJS = $(SRCS:%.c=$(SANITIZE_DIR)/%.o)
 RELEASE_OBJS  = $(SRCS:%.c=$(RELEASE_DIR)/%.o)
 
-LIB_SRCS = src/archive.c src/unpack.c src/util.c src/walk.c src/tree.c src/hash.c src/index.c $(MICROTAR_DIR)/src/microtar.c
+LIB_SRCS = src/archive.c src/unpack.c src/util.c src/walk.c src/idx.c src/epoch.c src/tree.c src/hash.c src/index.c $(MICROTAR_DIR)/src/microtar.c
 LIB_SANITIZE_OBJS = $(LIB_SRCS:%.c=$(SANITIZE_DIR)/%.o)
 
 TEST_SRCS = $(wildcard tests/unit/*.c)
@@ -54,7 +54,14 @@ TEST_CFLAGS  = $(SANITIZE_CFLAGS) $(CRITERION_INC) \
                -DTEST_FIXTURE_DIR='"$(TEST_FIXTURE_DIR)"'
 TEST_LDFLAGS = $(CRITERION_LIB) $(CRITERION_RPATH) $(LDLIBS)
 
-.PHONY: all debug sanitize release test tidy analyze clean compile_commands.json
+TSAN_DIR    = $(BUILD_DIR)/tsan
+TSAN_CFLAGS = $(WARNFLAGS) -g -O1 -pthread -fsanitize=thread -fno-omit-frame-pointer $(INCLUDES)
+
+# The concurrent tree needs only these sources (no zlib/OpenSSL/microtar).
+STRESS_SRCS = tests/stress/tree-stress.c src/idx.c src/epoch.c src/tree.c
+STRESS_ARGS ?= 8 5
+
+.PHONY: all debug sanitize release test test-unit stress tidy analyze clean compile_commands.json
 
 all: debug release
 
@@ -109,6 +116,25 @@ test: submodules $(TEST_BINS)
 		echo "==> $$t"; \
 		$$t || exit 1; \
 	done
+
+# Same as `test` but never touches the submodules.
+test-unit: $(TEST_BINS)
+	@for t in $(TEST_BINS); do \
+		echo "==> $$t"; \
+		$$t || exit 1; \
+	done
+
+$(SANITIZE_DIR)/stress/tree-stress: $(STRESS_SRCS) $(wildcard include/*.h)
+	@mkdir -p $(dir $@)
+	$(CC) $(SANITIZE_CFLAGS) $(STRESS_SRCS) -o $@
+
+$(TSAN_DIR)/stress/tree-stress: $(STRESS_SRCS) $(wildcard include/*.h)
+	@mkdir -p $(dir $@)
+	$(CC) $(TSAN_CFLAGS) $(STRESS_SRCS) -o $@
+
+stress: $(SANITIZE_DIR)/stress/tree-stress $(TSAN_DIR)/stress/tree-stress
+	$(SANITIZE_DIR)/stress/tree-stress $(STRESS_ARGS)
+	$(TSAN_DIR)/stress/tree-stress $(STRESS_ARGS)
 
 $(DEBUG_DIR)/%.o: %.c
 	@mkdir -p $(dir $@)
