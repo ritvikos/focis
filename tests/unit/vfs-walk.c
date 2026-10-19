@@ -1,9 +1,13 @@
+#ifndef _GNU_SOURCE
+#define _GNU_SOURCE
+#endif
+
 #include "walk.h"
 #include <criterion/criterion.h>
 #include <stdio.h>
 
 #ifndef TEST_FIXTURE_DIR
-#define TEST_FIXTURE_DIR "tests/unit/parent"
+#define TEST_FIXTURE_DIR "./parent"
 #endif
 
 static void vfswalk_cb(const struct vfswalk_entry *entry, void *ctx) {
