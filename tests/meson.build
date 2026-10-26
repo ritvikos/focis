@@ -21,12 +21,13 @@ test('vfs walk',
   suite : 'unit',
 )
 
-tree_test = executable(
-  'tree-test',
-  'unit/tree.c',
-  dependencies: [criterion_dep, libfocis_dep],
-  include_directories : focis_inc,
-  c_args : ['-D_GNU_SOURCE'],
-)
-
-test('tree', tree_test, suite : 'unit')
+foreach name : ['tree', 'index-ops']
+  exe = executable(
+    name + '-test',
+    'unit' / name + '.c',
+    dependencies: [criterion_dep, libfocis_dep, openssl_dep],
+    include_directories : focis_inc,
+    c_args : ['-D_GNU_SOURCE'],
+  )
+  test(name, exe, suite : 'unit')
+endforeach

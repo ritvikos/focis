@@ -16,6 +16,8 @@ focis_inc = include_directories('include')
 
 zlib_dep = dependency('zlib', fallback : ['zlib', 'zlib_dep'])
 
+openssl_dep = dependency('libcrypto')
+
 microtar_dep = dependency('microtar', fallback : ['microtar', 'microtar_dep'])
 
 if get_option('tests')
