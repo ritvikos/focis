@@ -10,6 +10,7 @@ libfocis_sources = files(
   'util.c',
   'unpack.c',
   'archive.c',
+  'tree.c',
 )
 
 libfocis_lib = static_library(

@@ -10,6 +10,7 @@ vfs_walk_test = executable(
   ],
   include_directories : focis_inc,
   c_args: [
+    '-D_GNU_SOURCE',
     '-DTEST_ASSETS_DIR="@0@"'.format(test_assets_dir),
     '-DTEST_FIXTURE_DIR="@0@"'.format(test_fixture_dir),
   ],
@@ -19,3 +20,13 @@ test('vfs walk',
   vfs_walk_test,
   suite : 'unit',
 )
+
+tree_test = executable(
+  'tree-test',
+  'unit/tree.c',
+  dependencies: [criterion_dep, libfocis_dep],
+  include_directories : focis_inc,
+  c_args : ['-D_GNU_SOURCE'],
+)
+
+test('tree', tree_test, suite : 'unit')

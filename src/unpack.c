@@ -2,6 +2,7 @@
 #include "zlib.h"
 #include <fcntl.h>
 #include <stdio.h>
+#include <unistd.h>
 
 int unpack_gzip(const char *src_path, const char *dst_path) {
   printf("source path: %s\n", src_path);
@@ -53,4 +54,5 @@ int unpack_tar(const char *src_path, const char *dst_path) {
   printf("destination path: %s\n", dst_path);
 
   //
+  return 0;
 }
