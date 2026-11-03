@@ -1,5 +1,10 @@
 #include "tree.h"
 #include <string.h>
+#ifdef TREE_STATS
+#include "tree_stats.h"
+#include <time.h>
+struct tree_statistics tree_stats;
+#endif
 
 /* Scapegoat balance factor alpha = 3/4. */
 #define ALPHA_NUM 3u
@@ -127,8 +132,24 @@ static void vine_to_tree(void **root, size_t n) {
 }
 
 static void rebuild_at(void **link) {
+#ifdef TREE_STATS
+  struct timespec begin, end;
+  clock_gettime(CLOCK_MONOTONIC, &begin);
+#endif
   size_t n = tree_to_vine(link);
   vine_to_tree(link, n);
+#ifdef TREE_STATS
+  clock_gettime(CLOCK_MONOTONIC, &end);
+  tree_stats.rebuilds++;
+  tree_stats.nodes_rebuilt += n;
+  tree_stats.rebuild_ns += (uint64_t)(end.tv_sec - begin.tv_sec) * 1000000000 +
+                          (uint64_t)end.tv_nsec - (uint64_t)begin.tv_nsec;
+  unsigned bucket = 0;
+  for (size_t size = n; size > 1; size >>= 1) {
+    bucket++;
+  }
+  tree_stats.rebuild_sizes[bucket]++;
+#endif
 }
 
 static size_t subtree_size(void *r) {
@@ -190,6 +211,11 @@ enum tree_status tree_insert(struct tree *t, const struct tree_ops *ops,
       return TREE_FULL;
     }
     path[depth++] = slot;
+#ifdef TREE_STATS
+    if (depth > tree_stats.max_path) {
+      tree_stats.max_path = depth;
+    }
+#endif
     struct tree_node *n = tree_ptr_node(cur);
     slot = c < 0 ? &n->left : &n->right;
   }

@@ -18,14 +18,16 @@ static struct tree_key tkey(const void *r) {
 static const struct tree_ops OPS = {.key = tkey};
 
 static struct tentry *tnew(unsigned id) {
-  struct tentry *e = calloc(1, sizeof *e);
+  size_t bytes = (sizeof(struct tentry) + 15) & ~(size_t)15;
+  struct tentry *e = aligned_alloc(16, bytes);
   cr_assert_not_null(e);
+  memset(e, 0, bytes);
   e->id = id;
   snprintf(e->name, sizeof e->name, "k%08u", id);
   return e;
 }
 
-static void *tref(struct tentry *e) { return tree_ptr_make(e, e->id % 3); }
+static void *tref(struct tentry *e) { return tree_ptr_make(e, e->id % 4); }
 
 static struct tree_key kkey(unsigned id, char buf[16]) {
   snprintf(buf, 16, "k%08u", id);
@@ -69,7 +71,7 @@ static void model_crosscheck(void) {
       live++;
       cr_assert(!tree_ptr_null(r), "live key %u not found", id);
       cr_assert_eq(tree_ptr_strip(r), M.ent[id]);
-      cr_assert_eq(tree_ptr_tag(r), id % 3);
+      cr_assert_eq(tree_ptr_tag(r), id % 4);
       cr_assert(!tree_ptr_dead(r));
     } else {
       cr_assert(tree_ptr_null(r), "absent/dead key %u found", id);
@@ -230,6 +232,7 @@ static void shape(void *r, char *out, size_t cap) {
   strncat(out, ")", cap - strlen(out) - 1);
 }
 
+#ifndef TREE_RB
 static void insert_named(struct tree *t, char name) {
   struct tentry *e = tnew(0);
   e->name[0] = name;
@@ -270,13 +273,18 @@ Test(tree, sorted_inserts_rebuild_only_the_scapegoat_subtree) {
   cr_assert(tree_check(&t, &OPS));
   tree_drain(&t, free_cb, NULL);
 }
+#endif
 
 /* Deleting only tombstones a node: the shape does not change. */
 Test(tree, delete_keeps_shape) {
   struct tree t;
   tree_init(&t);
   for (char c = 'a'; c <= 'h'; c++) {
-    insert_named(&t, c);
+    struct tentry *e = tnew((unsigned)(c - 'a'));
+    e->name[0] = c;
+    e->name[1] = '\0';
+    void *out;
+    cr_assert_eq(tree_insert(&t, &OPS, tref(e), &out), TREE_INSERTED);
   }
   char before[128] = "";
   shape(t.root, before, sizeof before);
@@ -292,3 +300,174 @@ Test(tree, delete_keeps_shape) {
   cr_assert(tree_check(&t, &OPS));
   tree_drain(&t, free_cb, NULL);
 }
+
+Test(tree, zigzag_inserts_preserve_tags) {
+  struct tree t;
+  tree_init(&t);
+  for (unsigned i = 0; i < 10000; i++) {
+    unsigned id = i % 2 ? 9999 - i / 2 : i / 2;
+    void *out;
+    cr_assert_eq(tree_insert(&t, &OPS, tref(tnew(id)), &out), TREE_INSERTED);
+    cr_assert(tree_check(&t, &OPS));
+    char buf[16];
+    void *r = tree_find(&t, &OPS, kkey(id, buf));
+    cr_assert_eq(tree_ptr_tag(r), id % 4);
+  }
+  for (unsigned id = 0; id < 10000; id++) {
+    char buf[16];
+    void *r = tree_find(&t, &OPS, kkey(id, buf));
+    cr_assert_not_null(r);
+    cr_assert_eq(tree_ptr_tag(r), id % 4);
+  }
+  tree_drain(&t, free_cb, NULL);
+}
+
+Test(tree, full_and_duplicate_leave_entry_untouched) {
+  struct tree t;
+  tree_init(&t);
+  struct tentry *a = tnew(1), *b = tnew(2), *dup = tnew(1);
+  void *out;
+  cr_assert_eq(tree_insert(&t, &OPS, tref(a), &out), TREE_INSERTED);
+  t.total = UINT32_MAX;
+  b->link.left = (void *)(uintptr_t)0x1230;
+  cr_assert_eq(tree_insert(&t, &OPS, tref(b), &out), TREE_FULL);
+  cr_assert_eq(b->link.left, (void *)(uintptr_t)0x1230);
+  dup->link.right = (void *)(uintptr_t)0x4560;
+  cr_assert_eq(tree_insert(&t, &OPS, tref(dup), &out), TREE_EXISTS);
+  cr_assert_eq(tree_ptr_strip(out), a);
+  cr_assert_eq(dup->link.right, (void *)(uintptr_t)0x4560);
+  t.total = 1;
+  free(b);
+  free(dup);
+  tree_drain(&t, free_cb, NULL);
+}
+
+Test(tree, depth_limit_and_drain_include_tombstones) {
+  struct tree t;
+  tree_init(&t);
+  void **slot = &t.root;
+  /* Construct the boundary directly; ordinary balancing won't reach it. */
+  for (unsigned i = 0; i <= TREE_MAX_DEPTH; i++) {
+    struct tentry *e = tnew(i);
+    *slot = tref(e);
+    slot = &e->link.right;
+    t.total++;
+  }
+  struct tentry *fresh = tnew(TREE_MAX_DEPTH + 1);
+  void *out;
+  cr_assert_eq(tree_insert(&t, &OPS, tref(fresh), &out), TREE_FULL);
+  free(fresh);
+  char buf[16];
+  cr_assert(tree_remove(&t, &OPS, kkey(0, buf)));
+  /* free_cb strips all internal bits; ASan checks that every node is freed. */
+  tree_drain(&t, free_cb, NULL);
+  cr_assert_null(t.root);
+  cr_assert_eq(t.total, 0);
+  cr_assert_eq(t.dead, 0);
+}
+
+#ifdef TREE_RB
+static unsigned rb_height(void *r) {
+  if (tree_ptr_null(r)) {
+    return 0;
+  }
+  struct tree_node *n = tree_ptr_node(r);
+  unsigned l = rb_height(n->left), right = rb_height(n->right);
+  return 1 + (l > right ? l : right);
+}
+
+static void million(unsigned order) {
+  enum { N = 1000000 };
+  unsigned *ids = malloc(N * sizeof *ids);
+  cr_assert_not_null(ids);
+  for (unsigned i = 0; i < N; i++) {
+    ids[i] = order == 1 ? N - i - 1 : i;
+  }
+  if (order == 2) {
+    for (unsigned i = N - 1; i; i--) {
+      unsigned j = (unsigned)(rng() % (i + 1));
+      unsigned tmp = ids[i];
+      ids[i] = ids[j];
+      ids[j] = tmp;
+    }
+  }
+  struct tree t;
+  tree_init(&t);
+  for (unsigned i = 0; i < N; i++) {
+    void *out;
+    cr_assert_eq(tree_insert(&t, &OPS, tref(tnew(ids[i])), &out), TREE_INSERTED);
+  }
+  cr_assert(tree_check(&t, &OPS));
+  /* floor(2*log2(1000001)) == 39; height here counts edges. */
+  cr_assert_leq(rb_height(t.root) - 1, 39);
+  for (unsigned i = 0; i < N; i++) {
+    char buf[16];
+    void *r = tree_find(&t, &OPS, kkey(i, buf));
+    cr_assert_not_null(r);
+    cr_assert_eq(tree_ptr_tag(r), i % 4);
+    cr_assert_eq((uintptr_t)r & 8, 0, "colour leaked through find");
+  }
+  tree_drain(&t, free_cb, NULL);
+  free(ids);
+}
+
+Test(tree_rb, million_ascending, .timeout = 120) { million(0); }
+Test(tree_rb, million_descending, .timeout = 120) { million(1); }
+Test(tree_rb, million_random, .timeout = 120) { million(2); }
+
+static void resurrect(void *r, struct tree *t) {
+  if (tree_ptr_null(r)) {
+    return;
+  }
+  struct tree_node *node = tree_ptr_node(r);
+  void *l = node->left, *right = node->right;
+  struct tentry *old = tree_ptr_strip(r);
+  char buf[16];
+  cr_assert(tree_remove(t, &OPS, kkey(old->id, buf)));
+  struct tentry *fresh = tnew(old->id);
+  void *out;
+  cr_assert_eq(tree_insert(t, &OPS, tref(fresh), &out), TREE_REPLACED_DEAD);
+  cr_assert_eq((uintptr_t)out & 12, 0);
+  cr_assert_eq(fresh->link.left, l);
+  cr_assert_eq(fresh->link.right, right);
+  cr_assert(tree_check(t, &OPS), "replacement changed RB colour/invariants");
+  free(old);
+  resurrect(l, t);
+  resurrect(right, t);
+}
+
+Test(tree_rb, resurrection_preserves_every_nodes_colour) {
+  struct tree t;
+  tree_init(&t);
+  for (unsigned i = 0; i < 200; i++) {
+    void *out;
+    cr_assert_eq(tree_insert(&t, &OPS, tref(tnew(i)), &out), TREE_INSERTED);
+  }
+  resurrect(t.root, &t);
+  tree_drain(&t, free_cb, NULL);
+}
+
+Test(tree_rb, check_rejects_broken_invariants) {
+  struct tree t;
+  tree_init(&t);
+  for (unsigned i = 0; i < 10; i++) {
+    void *out;
+    cr_assert_eq(tree_insert(&t, &OPS, tref(tnew(i)), &out), TREE_INSERTED);
+  }
+  cr_assert(tree_check(&t, &OPS));
+  void *root = t.root;
+  t.root = (void *)((uintptr_t)t.root | 8);
+  cr_assert_not(tree_check(&t, &OPS), "red root must fail");
+  t.root = root;
+  struct tree_node *r = tree_ptr_node(root);
+  void *left = r->left;
+  r->left = (void *)((uintptr_t)left ^ 8);
+  cr_assert_not(tree_check(&t, &OPS), "unequal black height must fail");
+  r->left = left;
+  t.dead++;
+  cr_assert_not(tree_check(&t, &OPS), "incorrect dead counter must fail");
+  t.dead--;
+  cr_assert(tree_check(&t, &OPS));
+  tree_drain(&t, free_cb, NULL);
+}
+#endif

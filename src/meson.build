@@ -11,7 +11,7 @@ libfocis_sources = files(
   'unpack.c',
   'archive.c',
   'hash.c',
-  'tree.c',
+  tree_source,
   'index.c',
 )
 
@@ -25,7 +25,8 @@ libfocis_lib = static_library(
 
 libfocis_dep = declare_dependency(
   link_with : libfocis_lib,
-  include_directories : focis_inc
+  include_directories : focis_inc,
+  compile_args : tree_args,
 )
 
 executable(

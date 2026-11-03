@@ -13,6 +13,13 @@ project(
 cc = meson.get_compiler('c')
 
 focis_inc = include_directories('include')
+tree_args = []
+tree_source = 'tree.c'
+if get_option('tree_impl') == 'rb'
+  tree_args = ['-DTREE_RB']
+  tree_source = 'tree_rb.c'
+endif
+add_project_arguments(tree_args, language: 'c')
 
 zlib_dep = dependency('zlib', fallback : ['zlib', 'zlib_dep'])
 
@@ -34,3 +41,5 @@ subdir('src')
 if get_option('tests')
   subdir('tests')
 endif
+
+subdir('bench')

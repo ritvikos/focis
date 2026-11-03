@@ -1,7 +1,7 @@
 #pragma once
 
 /*
- * tree: a generic ordered name -> entry tree (scapegoat, lazy deletion).
+ * tree: a generic ordered name -> entry tree (build-selected balance, lazy deletion).
  *
  * The tree knows nothing about what it stores. Entries are opaque `void *`
  * allocated by the caller, who embeds a struct tree_node as the *first*
@@ -16,6 +16,9 @@
  *   bit  2    TREE_DEAD: tombstone, owned by the tree. The API hands out
  *             pointers with it cleared; only key() may see it, so strip
  *             with tree_ptr_strip() and read the tag with tree_ptr_tag().
+ *   RB build: entries must instead be 16-byte aligned; bit 3 is an internal
+ *             colour bit. It is stripped from entries returned by the API.
+ *             All consumers must use the same TREE_RB build setting.
  *
  * Not thread-safe: callers must serialize all access to one tree.
  */
@@ -26,7 +29,11 @@
 
 #define TREE_TAG_MASK ((uintptr_t)3)
 #define TREE_DEAD ((uintptr_t)4)
+#ifdef TREE_RB
+#define TREE_BITS_MASK ((uintptr_t)15)
+#else
 #define TREE_BITS_MASK ((uintptr_t)7)
+#endif
 
 /* Deepest path the tree can ever record: log_{4/3}(2^32) < 78. */
 #define TREE_MAX_DEPTH 96
@@ -43,7 +50,8 @@ struct tree_key {
 };
 
 struct tree_ops {
-  /* Key of an entry. `entry` may carry the tag and DEAD bits. */
+  /* Key of an entry. `entry` may carry tag, DEAD and internal colour bits;
+   * use tree_ptr_strip() before accessing the caller's entry. */
   struct tree_key (*key)(const void *entry);
 };
 

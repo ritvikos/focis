@@ -1,1 +1,3 @@
 option('tests', type: 'boolean', value: false, description: 'build w/ test-suite')
+option('tree_impl', type: 'combo', choices: ['scapegoat', 'rb'], value: 'scapegoat',
+       description: 'Ordered tree implementation')

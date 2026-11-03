@@ -36,3 +36,6 @@ third_party/microtar/
 *.i*86
 *.x86_64
 *.hex
+/bench/results*.csv
+/bench/results*.json
+/bench/plots/
