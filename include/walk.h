@@ -1,6 +1,5 @@
-#ifndef _GNU_SOURCE
-#define _GNU_SOURCE
-#endif
+#ifndef WALK_H
+#define WALK_H
 
 #include <limits.h>
 #include <stdbool.h>
@@ -11,37 +10,39 @@
 #define BUF_SIZE (1 << 16)
 
 struct linux_dirent64 {
-  unsigned long int d_ino;
-  signed long int d_off;
-  unsigned short d_reclen;
-  unsigned char d_type;
-  char d_name[];
+	unsigned long int d_ino;
+	signed long int d_off;
+	unsigned short d_reclen;
+	unsigned char d_type;
+	char d_name[];
 };
 
 struct vfswalk_entry {
-  char *path;
-  int dirfd;
-  struct stat st;
+	char *path;
+	int dirfd;
+	struct stat st;
 };
 
 struct vfswalk_opts {
-  bool follow_symlinks;
+	bool follow_symlinks;
 };
 
 struct pathbuf {
-  char buf[MAX_DEPTH];
-  size_t len;
+	char buf[MAX_DEPTH];
+	size_t len;
 };
 
 struct stackframe {
-  unsigned int top;
-  struct pathbuf cwd;    // contains current-working-directory path
-  int dirfds[MAX_DEPTH]; // contains 'dirfd'
-  char buf[BUF_SIZE];    // contains 'linux_dirent64' entries
+	unsigned int top;
+	struct pathbuf cwd; // contains current-working-directory path
+	int dirfds[MAX_DEPTH]; // contains 'dirfd'
+	char buf[BUF_SIZE]; // contains 'linux_dirent64' entries
 };
 
 /*
  * Walk the VFS from the given root path w/ BFS-based approach
  */
 void vfswalk(const char *dir, const struct vfswalk_opts *opts,
-             void (*vfswalk_cb)(const struct vfswalk_entry *entry));
+	     void (*vfswalk_cb)(const struct vfswalk_entry *entry));
+
+#endif /* WALK_H */
