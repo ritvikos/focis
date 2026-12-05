@@ -19,3 +19,12 @@ test('vfs walk',
   vfs_walk_test,
   suite : 'unit',
 )
+
+hash_test = executable(
+  'hash-test',
+  'unit/hash.c',
+  dependencies: [criterion_dep, libfocis_dep, openssl_dep],
+  c_args: ['-D_GNU_SOURCE'],
+)
+
+test('hash', hash_test, suite: 'unit')

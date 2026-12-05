@@ -10,6 +10,7 @@ libfocis_sources = files(
   'util.c',
   'unpack.c',
   'archive.c',
+  'hash.c',
 )
 
 libfocis_lib = static_library(
@@ -17,7 +18,7 @@ libfocis_lib = static_library(
   libfocis_sources, 
   include_directories : focis_inc,
   c_args : libfocis_c_args,
-  dependencies: [zlib_dep, microtar_dep],
+  dependencies: [zlib_dep, microtar_dep, openssl_dep],
 )
 
 libfocis_dep = declare_dependency(
