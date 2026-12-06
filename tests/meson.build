@@ -15,7 +15,26 @@ vfs_walk_test = executable(
   ],
 )
 
+index_test = executable(
+  'index-test',
+  'unit/index.c',
+  dependencies: [
+    criterion_dep,
+    libfocis_dep
+  ],
+  include_directories: focis_inc,
+  c_args: [
+    '-DTEST_ASSETS_DIR="@0@"'.format(test_assets_dir),
+    '-DTEST_FIXTURE_DIR="@0@"'.format(test_fixture_dir),
+  ],
+)
+
 test('vfs walk', 
   vfs_walk_test,
-  suite : 'unit',
+  suite : 'vfs-walk',
+)
+
+test('index', 
+  index_test,
+  suite: 'index',
 )

@@ -12,7 +12,7 @@ project(
 
 cc = meson.get_compiler('c')
 
-focis_inc = include_directories('include')
+focis_inc = include_directories('include', 'third_party/openbsd')
 
 zlib_dep = dependency('zlib', fallback : ['zlib', 'zlib_dep'])
 
@@ -23,9 +23,15 @@ if get_option('tests')
   if criterion_lib.found()
     criterion_dep = declare_dependency(dependencies : criterion_lib)
   else
-    criterion_dep = dependency('criterion', fallback : ['criterion', 'criterion_dep'])
+    criterion_dep = dependency('criterion', fallback : ['criterion', 'criterion'])
   endif
 endif
+
+cwalk_dep = dependency('cwalk',
+  static: true,
+  fallback : ['cwalk', 'cwalk_dep'],
+  required : true,
+)
 
 subdir('src')
 
