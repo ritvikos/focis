@@ -1,5 +1,8 @@
 #include "walk.h"
+#include <archive.h>
+#include <archive_entry.h>
 #include <dirent.h>
+#include <errno.h>
 #include <fcntl.h>
 #include <stdio.h>
 #include <string.h>
@@ -145,4 +148,58 @@ void vfswalk(const char *dir, const struct vfswalk_opts *opts,
 		}
 		close(cur_dirfd);
 	}
+}
+
+static bool tar_status_ok(int status)
+{
+	return status == ARCHIVE_OK || status == ARCHIVE_WARN;
+}
+
+int tarwalk(const char *archive_path,
+	    int (*tarwalk_cb)(const struct tarwalk_entry *const entry))
+{
+	int fd = open(archive_path, O_RDONLY);
+	if (fd < 0) {
+		return errno > 0 ? errno : EIO;
+	}
+
+	struct archive *archive = archive_read_new();
+	if (!archive) {
+		close(fd);
+		return ENOMEM;
+	}
+
+	archive_read_support_filter_gzip(archive);
+	archive_read_support_filter_zstd(archive);
+	archive_read_support_format_tar(archive);
+
+	int ret = 0;
+	struct archive_entry *entry;
+
+	int status = archive_read_open_fd(archive, fd, 1 << 16);
+	while (tar_status_ok(status)) {
+		status = archive_read_next_header(archive, &entry);
+		if (!tar_status_ok(status)) {
+			break;
+		}
+
+		struct tarwalk_entry tar_entry = {
+			.path = archive_entry_pathname(entry),
+			.st = *archive_entry_stat(entry),
+		};
+
+		ret = tarwalk_cb(&tar_entry);
+		if (ret) {
+			break;
+		}
+	}
+
+	if (!ret && status != ARCHIVE_EOF) {
+		ret = archive_errno(archive);
+		ret = ret > 0 ? ret : EIO;
+	}
+
+	archive_read_free(archive);
+	close(fd);
+	return ret;
 }

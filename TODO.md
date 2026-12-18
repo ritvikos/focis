@@ -4,6 +4,7 @@ TODO
 Walk
 ----
 - [x] FS walk
+- [x] tar walk (tar, gzip, zstd)
 
 Tree/Index
 ----------
@@ -19,7 +20,9 @@ Hash
 
 Image rewrite
 -------------
-- [ ] Not started
+- [ ] write dockerfile(s) to build a test-image that cover both general 
+      (whiteouts, opaques, symlinks) & edge cases (multiple filetypes)
+      to run the toy tests on; instead of `tests/assets/nginx-oci`
 
 Misc
 ----

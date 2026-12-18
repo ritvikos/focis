@@ -2,6 +2,7 @@
 #define WALK_H
 
 #include <limits.h>
+#include <linux/limits.h>
 #include <stdbool.h>
 #include <stdlib.h>
 #include <sys/stat.h>
@@ -44,5 +45,16 @@ struct stackframe {
  */
 void vfswalk(const char *dir, const struct vfswalk_opts *opts,
 	     void (*vfswalk_cb)(const struct vfswalk_entry *entry));
+
+struct tarwalk_entry {
+	const char *path;
+	struct stat st;
+};
+
+/*
+ * Walk the tar archive from the given archive path
+ */
+int tarwalk(const char *archive_path,
+	    int (*tarwalk_cb)(const struct tarwalk_entry *const entry));
 
 #endif /* WALK_H */

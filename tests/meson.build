@@ -11,6 +11,16 @@ vfswalk_test = executable(
   include_directories : [focis_inc, testargs_inc],
 )
 
+tarwalk_test = executable(
+  'tarwalk-test',
+  ['unit/tar-walk.c', testargs_sources],
+  dependencies : [
+    criterion_dep,
+    libfocis_dep
+  ],
+  include_directories : [focis_inc, testargs_inc],
+)
+
 index_test = executable(
   'index-test',
   ['unit/index.c', testargs_sources],
@@ -23,6 +33,11 @@ index_test = executable(
 
 test('vfswalk',
   vfswalk_test,
+  suite : 'unit',
+)
+
+test('tarwalk',
+  tarwalk_test,
   suite : 'unit',
 )
 
