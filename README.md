@@ -26,6 +26,8 @@ Requirements
 
 Build and Test
 --------------
+      # on nix; `nix-shell -A gcc` for gcc; defaults to 'clang`
+      nix-shell
 
       git lfs pull
       meson setup -Dtests=true build/
