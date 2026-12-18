@@ -20,7 +20,6 @@ let
       ];
 
       buildInputs = with pkgs; [
-        zlib
         libarchive
         criterion
       ];

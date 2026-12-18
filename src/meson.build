@@ -10,8 +10,6 @@ libfocis_sources = files(
   'node.c',
   'walk.c',
   'util.c',
-  'unpack.c',
-  'archive.c',
 )
 
 libfocis_lib = static_library(
@@ -19,7 +17,7 @@ libfocis_lib = static_library(
   libfocis_sources, 
   include_directories : focis_inc,
   c_args : libfocis_c_args,
-  dependencies: [zlib_dep, microtar_dep, cwalk_dep],
+  dependencies: [cwalk_dep, libarchive_dep],
 )
 
 libfocis_dep = declare_dependency(

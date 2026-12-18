@@ -1,17 +1,6 @@
 TODO
 ====
 
-[Unpack](https://specs.opencontainers.org/image-spec/media-types/?v=v1.1.1)
-------
-- Full Pull
-  - [x] Layer format detection (gzip, tar)
-  - [x] Gzip decompression
-  - [ ] Tar extraction
-  - [ ] Zstd decompression
-
-- Lazy Pull / Streaming
-  - [ ] Not started
-
 Walk
 ----
 - [x] FS walk

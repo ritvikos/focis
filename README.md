@@ -21,7 +21,7 @@ Requirements
 * Linux
 * C compiler
 * Meson >= 0.56, ninja
-  * sets up these deps: zlib, microtar, cwalk, criterion (tests only);
+  * sets up these deps: libarchive, cwalk, criterion (tests only);
     uses system copies when installed and falls back to third_party/*.wrap
 
 Build and Test
